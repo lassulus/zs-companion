@@ -20,9 +20,9 @@ import us.lassul.zscompanion.obd.format
 import us.lassul.zscompanion.obd.toHex
 
 data class PollConfig(
-    val onThresholdVolts: Double = 13.0,
-    val voltagePollMs: Long = 2_000,
-    val pidPollMs: Long = 10_000,
+    val onThresholdVolts: Double,
+    val voltagePollMs: Long,
+    val pidPollMs: Long,
 )
 
 /** Where the poller's results go (UI state, MQTT). */
