@@ -32,16 +32,19 @@ values are in `app/src/main/kotlin/us/lassul/zscompanion/obd/Pids.kt`.
 
 ## MQTT
 
-With topic prefix `zs-companion` (configurable):
+With topic prefix `zs-companion` (configurable; letters, digits, `_`, `-`):
 
 - `zs-companion/<sensor>/state`: `adapter_voltage`, `soc`, `pack_voltage`,
   `pack_current` (positive = charging), `pack_temperature`, `soh`, `range`,
   `odometer`, `odometer_raw` (hex), `power` (kW).
 - `zs-companion/availability`: `online`, `offline` (retained, last will).
 - `homeassistant/sensor/zs-companion/<sensor>/config`: retained Home
-  Assistant discovery, one device "MG ZS EV".
+  Assistant discovery, one device "MG ZS EV". The node_id is the topic
+  prefix.
 
-Values are dropped while the broker is unreachable.
+So a broker ACL allowing the app's user to write `<prefix>/#` and
+`homeassistant/+/<prefix>/#` covers every topic. Values are dropped while
+the broker is unreachable.
 
 ## Debugging
 

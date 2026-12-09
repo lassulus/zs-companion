@@ -26,14 +26,31 @@ data class MqttConfig(
 )
 
 /**
- * Publishes sensor states to `<prefix>/<id>/state`, `online`/`offline` to
- * `<prefix>/availability` (offline also as last will) and retained Home
- * Assistant discovery configs for one device. Values published while the
- * broker is unreachable are dropped.
+ * Allowed topic prefixes. The prefix is also the Home Assistant node_id,
+ * which allows only these characters, and no MQTT wildcards or levels.
+ */
+val TOPIC_PREFIX = Regex("[A-Za-z0-9_-]+")
+
+fun stateTopic(prefix: String, s: Sensor) = "$prefix/${s.id}/state"
+
+fun availabilityTopic(prefix: String) = "$prefix/availability"
+
+/**
+ * `homeassistant/<component>/<node_id>/<object_id>/config` with node_id =
+ * the topic prefix, so a broker ACL of `<prefix>/#` and
+ * `homeassistant/+/<prefix>/#` covers every topic the app writes.
+ */
+fun discoveryTopic(prefix: String, s: Sensor) = "homeassistant/sensor/$prefix/${s.id}/config"
+
+/**
+ * Publishes sensor states to [stateTopic], `online`/`offline` to
+ * [availabilityTopic] (offline also as last will) and retained Home
+ * Assistant discovery configs ([discoveryTopic]) for one device. Values
+ * published while the broker is unreachable are dropped.
  */
 class MqttPublisher(private val config: MqttConfig) {
-    private val node = config.prefix.replace(Regex("[^A-Za-z0-9_-]"), "_")
-    private val availability = "${config.prefix}/availability"
+    private val prefix = config.prefix
+    private val availability = availabilityTopic(prefix)
 
     @Volatile
     private var client: MqttAsyncClient? = null
@@ -78,7 +95,7 @@ class MqttPublisher(private val config: MqttConfig) {
         val c = client ?: return
         if (!c.isConnected) return
         try {
-            c.publish(stateTopic(sensor), state.toByteArray(), 0, false)
+            c.publish(stateTopic(prefix, sensor), state.toByteArray(), 0, false)
         } catch (e: MqttException) {
             Log.w(TAG, "MQTT: dropped ${sensor.id}: ${e.message}")
         }
@@ -98,25 +115,23 @@ class MqttPublisher(private val config: MqttConfig) {
     private fun announce(c: MqttAsyncClient) {
         c.publish(availability, "online".toByteArray(), 1, true)
         val device = JSONObject()
-            .put("identifiers", JSONArray().put(node))
+            .put("identifiers", JSONArray().put(prefix))
             .put("name", "MG ZS EV")
             .put("manufacturer", "MG")
             .put("model", "ZS EV (zs-companion)")
         for (s in SENSORS) {
             val cfg = JSONObject()
                 .put("name", s.name)
-                .put("unique_id", "${node}_${s.id}")
-                .put("state_topic", stateTopic(s))
+                .put("unique_id", "${prefix}_${s.id}")
+                .put("state_topic", stateTopic(prefix, s))
                 .put("availability_topic", availability)
                 .put("device", device)
             s.unit?.let { cfg.put("unit_of_measurement", it).put("suggested_display_precision", s.decimals) }
             s.deviceClass?.let { cfg.put("device_class", it) }
             s.stateClass?.let { cfg.put("state_class", it) }
-            c.publish("homeassistant/sensor/$node/${s.id}/config", cfg.toString().toByteArray(), 1, true)
+            c.publish(discoveryTopic(prefix, s), cfg.toString().toByteArray(), 1, true)
         }
     }
-
-    private fun stateTopic(s: Sensor) = "${config.prefix}/${s.id}/state"
 
     private companion object {
         const val TIMEOUT_MS = 10_000L

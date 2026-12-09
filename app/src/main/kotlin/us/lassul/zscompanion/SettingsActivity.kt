@@ -14,6 +14,7 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Toast
+import us.lassul.zscompanion.mqtt.TOPIC_PREFIX
 
 /** Adapter pick from a BLE scan, MQTT, threshold and interval settings. */
 @SuppressLint("MissingPermission")
@@ -142,7 +143,8 @@ class SettingsActivity : Activity() {
             mqttPort = port.text.toString().toIntOrNull()?.takeIf { it in 1..65535 } ?: return toast("Bad port"),
             mqttUsername = user.text.toString(),
             mqttPassword = password.text.toString(),
-            topicPrefix = prefix.text.toString().trim().trimEnd('/').ifEmpty { return toast("Empty prefix") },
+            topicPrefix = prefix.text.toString().trim().takeIf { TOPIC_PREFIX.matches(it) }
+                ?: return toast("Prefix: only letters, digits, _ and -"),
             onThresholdVolts = threshold.text.toString().toDoubleOrNull() ?: return toast("Bad threshold"),
             voltagePollSeconds = voltageInterval.text.toString().toIntOrNull()?.takeIf { it >= 1 }
                 ?: return toast("Bad voltage interval"),
