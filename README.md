@@ -46,3 +46,20 @@ Values are dropped while the broker is unreachable.
 ## Debugging
 
     adb logcat -s ZsCompanion
+
+## Releases
+
+Pushing a tag `v<versionName>` (see `app/build.gradle.kts`; bump
+`versionCode` too) runs `.github/workflows/release.yml`: it builds and tests
+the release APK, signs it and attaches `zs-companion-<version>.apk` to a
+GitHub release, which [Obtainium](https://github.com/ImranR98/Obtainium) can
+track with the repository URL.
+
+Repository secrets:
+
+- `ANDROID_KEYSTORE_B64`: the keystore (JKS or PKCS12), base64-encoded
+  (`base64 -w0 release.jks`).
+- `ANDROID_KEYSTORE_PASSWORD`: its password, also used for the key.
+- `ANDROID_KEY_ALIAS`: the key alias.
+
+The keystore never goes into the repository.

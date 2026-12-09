@@ -1,0 +1,54 @@
+# Signed release APK as a GitHub release on a pushed v* tag, so Obtainium
+# can track the releases. The tag must be v<versionName> (app/build.gradle.kts).
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: cachix/install-nix-action@v31
+      - name: Check the tag against versionName
+        run: |
+          version="$(sed -n 's/^ *versionName = "\(.*\)"$/\1/p' app/build.gradle.kts)"
+          if [[ "$GITHUB_REF_NAME" != "v$version" ]]; then
+            echo "::error::tag $GITHUB_REF_NAME does not match versionName $version"
+            exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      - name: Build and test the unsigned release APK
+        run: |
+          nix develop -c sh -c './gradlew --no-daemon testDebugUnitTest assembleRelease \
+            -Pandroid.aapt2FromMavenOverride=$AAPT2'
+      - name: Sign
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KS_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          ks="$RUNNER_TEMP/release.jks"
+          trap 'rm -f "$ks"' EXIT
+          base64 -d <<<"$KS_B64" > "$ks"
+          nix develop -c sh -ec '
+            "$ANDROID_HOME/build-tools/37.0.0/zipalign" -P 16 -f 4 \
+              app/build/outputs/apk/release/app-release-unsigned.apk aligned.apk
+            "$ANDROID_HOME/build-tools/37.0.0/apksigner" sign --ks "$0" \
+              --ks-key-alias "$KS_ALIAS" --ks-pass env:KS_PASS \
+              --out "zs-companion-$VERSION.apk" aligned.apk
+            "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --print-certs "zs-companion-$VERSION.apk"
+          ' "$ks"
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" "zs-companion-$VERSION.apk" \
+            --verify-tag --latest \
+            --title "zs-companion $VERSION" \
+            --notes "Built from $GITHUB_SHA."
