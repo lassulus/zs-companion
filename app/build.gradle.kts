@@ -12,7 +12,7 @@ android {
 
     defaultConfig {
         applicationId = "us.lassul.zscompanion"
-        minSdk = 29
+        minSdk = 33
         targetSdk = 37
         // The release workflow checks that the pushed tag is v<versionName>.
         versionCode = 1

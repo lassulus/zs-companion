@@ -188,7 +188,10 @@ class BleTransport private constructor() : Transport {
             val adapter = context.getSystemService(BluetoothManager::class.java)?.adapter
                 ?: throw IOException("no Bluetooth")
             if (!adapter.isEnabled) throw IOException("Bluetooth is off")
-            val device = adapter.getRemoteDevice(address)
+            // BLE-only ELM327 adapters (Vgate "IOS-Vlink") use a random static
+            // address. Without a recent scan Android assumes a public address
+            // and the connect never completes (seen after every box reboot).
+            val device = adapter.getRemoteLeDevice(address, BluetoothDevice.ADDRESS_TYPE_RANDOM)
             val t = BleTransport()
             Log.i(TAG, "BLE: connecting to $address")
             t.gatt = device.connectGatt(context, false, t.callback, BluetoothDevice.TRANSPORT_LE)
