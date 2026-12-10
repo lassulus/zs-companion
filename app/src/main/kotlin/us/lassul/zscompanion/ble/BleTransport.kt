@@ -1,6 +1,7 @@
 package us.lassul.zscompanion.ble
 
 import android.annotation.SuppressLint
+import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothGatt
 import android.bluetooth.BluetoothGattCallback
@@ -14,6 +15,10 @@ import android.bluetooth.BluetoothGattService
 import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothProfile
 import android.bluetooth.BluetoothStatusCodes
+import android.bluetooth.le.ScanCallback
+import android.bluetooth.le.ScanFilter
+import android.bluetooth.le.ScanResult
+import android.bluetooth.le.ScanSettings
 import android.content.Context
 import android.os.Build
 import android.util.Log
@@ -180,6 +185,7 @@ class BleTransport private constructor() : Transport {
     }
 
     companion object {
+        private const val SCAN_TIMEOUT_MS = 10_000L
         private const val CONNECT_TIMEOUT_MS = 15_000L
         private const val WRITE_TIMEOUT_MS = 2_000L
 
@@ -188,10 +194,7 @@ class BleTransport private constructor() : Transport {
             val adapter = context.getSystemService(BluetoothManager::class.java)?.adapter
                 ?: throw IOException("no Bluetooth")
             if (!adapter.isEnabled) throw IOException("Bluetooth is off")
-            // BLE-only ELM327 adapters (Vgate "IOS-Vlink") use a random static
-            // address. Without a recent scan Android assumes a public address
-            // and the connect never completes (seen after every box reboot).
-            val device = adapter.getRemoteLeDevice(address, BluetoothDevice.ADDRESS_TYPE_RANDOM)
+            val device = find(adapter, address)
             val t = BleTransport()
             Log.i(TAG, "BLE: connecting to $address")
             t.gatt = device.connectGatt(context, false, t.callback, BluetoothDevice.TRANSPORT_LE)
@@ -203,6 +206,36 @@ class BleTransport private constructor() : Transport {
                 throw e
             }
             return t
+        }
+
+        /**
+         * Scans for [address] and returns the device as seen in the scan. BLE-only
+         * adapters (Vgate "IOS-Vlink") use a random static address; on the box a
+         * direct connect only succeeds after the stack saw the adapter in a scan
+         * (measured: endless connect timeouts after a reboot, also with
+         * getRemoteLeDevice(ADDRESS_TYPE_RANDOM); one scan and it connected).
+         */
+        private suspend fun find(adapter: BluetoothAdapter, address: String): BluetoothDevice {
+            val scanner = adapter.bluetoothLeScanner ?: throw IOException("no BLE scanner")
+            val found = CompletableDeferred<BluetoothDevice>()
+            val callback = object : ScanCallback() {
+                override fun onScanResult(callbackType: Int, result: ScanResult) {
+                    found.complete(result.device)
+                }
+
+                override fun onScanFailed(errorCode: Int) {
+                    found.completeExceptionally(IOException("scan failed ($errorCode)"))
+                }
+            }
+            val filter = ScanFilter.Builder().setDeviceAddress(address).build()
+            val scanSettings = ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build()
+            scanner.startScan(listOf(filter), scanSettings, callback)
+            try {
+                return withTimeoutOrNull(SCAN_TIMEOUT_MS) { found.await() }
+                    ?: throw IOException("adapter not found (asleep or unplugged?)")
+            } finally {
+                scanner.stopScan(callback)
+            }
         }
     }
 }
