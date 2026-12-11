@@ -15,8 +15,8 @@ android {
         minSdk = 29
         targetSdk = 37
         // The release workflow checks that the pushed tag is v<versionName>.
-        versionCode = 4
-        versionName = "0.1.3"
+        versionCode = 5
+        versionName = "0.1.4"
     }
 
     buildTypes {
