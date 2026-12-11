@@ -45,6 +45,8 @@ val PACK_CURRENT = Sensor("pack_current", "HV pack current", "A", "current", MEA
 /** Pack voltage * pack current; positive = charging. */
 val POWER = Sensor("power", "HV power", "kW", "power", MEASUREMENT, 2)
 
+val ODOMETER = Sensor("odometer", "Odometer", "km", "distance", "total_increasing")
+
 // BMS: 7E5 -> 7ED. Body control (740) must never be queried: it makes
 // the car refuse to lock.
 private const val BMS = "7E5"
@@ -66,7 +68,7 @@ val PIDS: List<Pid> = listOf(
     Pid(Sensor("range", "Range", "km", "distance", MEASUREMENT, 1), BMS, BMS_RX, 0xB0CE) { u16(it)?.let { v -> v / 10.0 } },
     // Unverified: last 3 data bytes as a km counter; raw hex is published.
     Pid(
-        Sensor("odometer", "Odometer", "km", "distance", "total_increasing"), "760", "768", 0xB101,
+        ODOMETER, "760", "768", 0xB101,
         rawSensor = Sensor("odometer_raw", "Odometer raw", null, null, null),
     ) { u24Last(it)?.toDouble() },
 )

@@ -46,6 +46,14 @@ So a broker ACL allowing the app's user to write `<prefix>/#` and
 `homeassistant/+/<prefix>/#` covers every topic. Values are dropped while
 the broker is unreachable.
 
+## Odometer for other apps
+
+The latest odometer reading is readable by any app on the device, without
+a permission, from the content provider
+`content://us.lassul.zscompanion.odometer`: one row with the columns `km`
+(integer) and `read_at` (epoch milliseconds), or no row while the service
+has not read the odometer since it started. It is read-only.
+
 ## Debugging
 
     adb logcat -s ZsCompanion

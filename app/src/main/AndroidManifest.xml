@@ -49,5 +49,11 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
+
+        <!-- Latest odometer reading for other apps; read-only, no permission. -->
+        <provider
+            android:name=".OdometerProvider"
+            android:authorities="us.lassul.zscompanion.odometer"
+            android:exported="true" />
     </application>
 </manifest>
