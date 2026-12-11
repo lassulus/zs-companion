@@ -54,6 +54,7 @@ class SettingsActivity : Activity() {
     private lateinit var password: EditText
     private lateinit var prefix: EditText
     private lateinit var threshold: EditText
+    private lateinit var minSpeed: EditText
     private lateinit var voltageInterval: EditText
     private lateinit var pidInterval: EditText
 
@@ -93,6 +94,7 @@ class SettingsActivity : Activity() {
         password = field("MQTT password", settings.mqttPassword, plain or InputType.TYPE_TEXT_VARIATION_PASSWORD)
         prefix = field("MQTT topic prefix", settings.topicPrefix, plain)
         threshold = field("Car on at 12V >= (V)", settings.onThresholdVolts.toString(), decimal)
+        minSpeed = field("Query the car only above GPS speed (km/h)", settings.minSpeedKmh.toString(), decimal)
         voltageInterval = field("Voltage poll interval (s)", settings.voltagePollSeconds.toString(), number)
         pidInterval = field("PID poll interval (s)", settings.pidPollSeconds.toString(), number)
         form.addView(Button(this).apply {
@@ -146,6 +148,7 @@ class SettingsActivity : Activity() {
             topicPrefix = prefix.text.toString().trim().takeIf { TOPIC_PREFIX.matches(it) }
                 ?: return toast("Prefix: only letters, digits, _ and -"),
             onThresholdVolts = threshold.text.toString().toDoubleOrNull() ?: return toast("Bad threshold"),
+            minSpeedKmh = minSpeed.text.toString().toDoubleOrNull()?.takeIf { it > 0 } ?: return toast("Bad speed"),
             voltagePollSeconds = voltageInterval.text.toString().toIntOrNull()?.takeIf { it >= 1 }
                 ?: return toast("Bad voltage interval"),
             pidPollSeconds = pidInterval.text.toString().toIntOrNull()?.takeIf { it >= 1 }

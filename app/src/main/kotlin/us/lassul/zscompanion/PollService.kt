@@ -21,6 +21,7 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import us.lassul.zscompanion.ble.BleTransport
 import us.lassul.zscompanion.elm.ElmSession
@@ -28,6 +29,7 @@ import us.lassul.zscompanion.mqtt.MqttPublisher
 import us.lassul.zscompanion.obd.ADAPTER_VOLTAGE
 import us.lassul.zscompanion.obd.Sensor
 import us.lassul.zscompanion.obd.format
+import us.lassul.zscompanion.poll.Movement
 import us.lassul.zscompanion.poll.Poller
 import us.lassul.zscompanion.poll.TelemetrySink
 
@@ -102,6 +104,8 @@ class PollService : Service() {
                 mqtt.publish(sensor, state)
             }
         }
+        val movement = Movement(this@PollService, settings.minSpeedKmh).apply { start() }
+        coroutineContext.job.invokeOnCompletion { movement.stop() }
         if (settings.adapterAddress.isEmpty()) {
             Telemetry.connection = "no adapter selected"
             awaitCancellation()
@@ -114,7 +118,7 @@ class PollService : Service() {
                 transport = BleTransport.connect(this@PollService, settings.adapterAddress)
                 Telemetry.connection = "connected"
                 backoff = MIN_BACKOFF_MS
-                Poller(ElmSession(transport), settings.pollConfig(), sink).run()
+                Poller(ElmSession(transport), settings.pollConfig(), sink, movement).run()
             } catch (e: IOException) {
                 Log.w(TAG, "adapter: ${e.message}")
             } catch (e: SecurityException) {

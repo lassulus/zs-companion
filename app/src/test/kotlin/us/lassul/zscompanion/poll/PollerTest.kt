@@ -101,12 +101,13 @@ private class RecordingSink : TelemetrySink {
 
 class PollerTest {
     private val config = PollConfig(onThresholdVolts = 13.0, voltagePollMs = 0, pidPollMs = 10_000)
+    private val moving = { true }
 
     @Test
     fun carOnPollsEveryPidBehindAFreshReading() = runBlocking {
         val elm = FakeElm("13.7V")
         val sink = RecordingSink()
-        assertTrue(Poller(elm, config, sink).pollPids())
+        assertTrue(Poller(elm, config, sink, moving).pollPids())
         assertEquals(
             mapOf(
                 "soc" to "69.2", "pack_voltage" to "380.50", "pack_current" to "6.000",
@@ -130,7 +131,7 @@ class PollerTest {
     fun carOffSendsOnlyAtrv() = runBlocking {
         val elm = FakeElm("12.4V")
         val sink = RecordingSink()
-        val poller = Poller(elm, config, sink)
+        val poller = Poller(elm, config, sink, moving)
         assertFalse(poller.checkGate())
         assertFalse(poller.pollPids())
         assertEquals(listOf("ATRV", "ATRV"), elm.sent)
@@ -139,8 +140,8 @@ class PollerTest {
 
     @Test
     fun thresholdIsInclusive() = runBlocking {
-        assertTrue(Poller(FakeElm("13.0V"), config, RecordingSink()).checkGate())
-        assertFalse(Poller(FakeElm("12.9V"), config, RecordingSink()).checkGate())
+        assertTrue(Poller(FakeElm("13.0V"), config, RecordingSink(), moving).checkGate())
+        assertFalse(Poller(FakeElm("12.9V"), config, RecordingSink(), moving).checkGate())
     }
 
     @Test
@@ -148,7 +149,7 @@ class PollerTest {
         // On for the first two PIDs, off before the third.
         val elm = FakeElm("13.7V", "13.6V", "12.4V", "13.7V")
         val sink = RecordingSink()
-        assertFalse(Poller(elm, config, sink).pollPids())
+        assertFalse(Poller(elm, config, sink, moving).pollPids())
         assertEquals(listOf("ATRV", "ATSH7E5", "22B046", "ATRV", "22B042", "ATRV"), elm.sent)
         assertEquals(setOf("soc", "pack_voltage"), sink.values.keys)
         elm.assertGateHeld()
@@ -158,7 +159,7 @@ class PollerTest {
     fun unreadableVoltageCountsAsOff() = runBlocking {
         for (reply in listOf("?", "", "7ED0562B04602B4")) {
             val elm = FakeElm(reply)
-            assertFalse(Poller(elm, config, RecordingSink()).pollPids())
+            assertFalse(Poller(elm, config, RecordingSink(), moving).pollPids())
             assertEquals(listOf("ATRV"), elm.sent)
         }
     }
@@ -168,7 +169,7 @@ class PollerTest {
         val elm = ElmCommander { cmd ->
             if (cmd == "ATRV") throw ElmTimeoutException(cmd) else error("sent $cmd")
         }
-        assertFalse(Poller(elm, config, RecordingSink()).pollPids())
+        assertFalse(Poller(elm, config, RecordingSink(), moving).pollPids())
     }
 
     @Test
@@ -182,7 +183,7 @@ class PollerTest {
         )
         val elm = FakeElm("13.7V", replies = replies)
         val sink = RecordingSink()
-        assertTrue(Poller(elm, config, sink).pollPids())
+        assertTrue(Poller(elm, config, sink, moving).pollPids())
         assertEquals(setOf("range", "odometer_raw", "odometer"), sink.values.keys)
         // The header is set again after the timeout, power needs V and A.
         assertEquals(listOf("ATSH7E5", "ATSH7E5", "ATSH760"), elm.sent.filter { it.startsWith("ATSH") })
@@ -193,7 +194,7 @@ class PollerTest {
     fun bodyControlModuleIsRefused() {
         val bcm = Pid(Sensor("x", "x", null, null, null), "740", "748", 0xB000) { null }
         assertThrows(IllegalArgumentException::class.java) {
-            Poller(FakeElm("13.7V"), config, RecordingSink(), listOf(bcm))
+            Poller(FakeElm("13.7V"), config, RecordingSink(), moving, listOf(bcm))
         }
     }
 
@@ -201,7 +202,7 @@ class PollerTest {
     fun initFailureThrows() {
         val elm = ElmCommander { if (it == "ATSP6") "?\r" else "OK\r" }
         assertThrows(IOException::class.java) {
-            runBlocking { Poller(elm, config, RecordingSink()).initAdapter() }
+            runBlocking { Poller(elm, config, RecordingSink(), moving).initAdapter() }
         }
     }
 
@@ -211,7 +212,7 @@ class PollerTest {
         val on = Array(PIDS.size + 3) { "13.7V" }
         val elm = FakeElm(*on, "12.4V", maxCommands = 100)
         var now = 0L
-        val poller = Poller(elm, config, RecordingSink(), clockMs = { now.also { now += 1_000 } })
+        val poller = Poller(elm, config, RecordingSink(), moving, clockMs = { now.also { now += 1_000 } })
         assertThrows(IOException::class.java) { runBlocking { poller.run() } }
         assertEquals(listOf("ATZ", "ATE0", "ATL0", "ATS0", "ATH1", "ATSP6"), elm.sent.take(6))
         // One PID poll: the next one is due after 10 s, i.e. 10 loop iterations.
@@ -220,5 +221,15 @@ class PollerTest {
         elm.assertGateHeld()
         val afterOff = elm.sentAfterFirstOff()
         assertTrue(afterOff.isNotEmpty() && afterOff.all { it == "ATRV" })
+    }
+
+    @Test
+    fun standingStillSendsNoRequestEvenWithHighVoltage() = runBlocking {
+        val elm = FakeElm("13.5V")
+        val sink = RecordingSink()
+        val poller = Poller(elm, config, sink, { false })
+        assertFalse(poller.checkGate())
+        assertFalse(poller.pollPids())
+        assertTrue(elm.sent.none { it.startsWith("22") || it.startsWith("ATSH") })
     }
 }

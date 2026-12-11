@@ -92,8 +92,8 @@ class MainActivity : Activity() {
         val v = Telemetry.values[ADAPTER_VOLTAGE.id]
         adapterVoltage.text = if (v == null) "12V: –" else "12V: ${v.state} V (${age(now - v.atMs)})"
         gate.text = when (Telemetry.carOn) {
-            true -> "CAR ON"
-            false -> "CAR OFF"
+            true -> "DRIVING"
+            false -> "NOT DRIVING"
             null -> "car ?"
         }
         gate.setTextColor(if (Telemetry.carOn == true) Color.GREEN else Color.LTGRAY)

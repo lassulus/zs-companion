@@ -27,7 +27,7 @@ data class PollConfig(
 
 /** Where the poller's results go (UI state, MQTT). */
 interface TelemetrySink {
-    /** [volts] is null if ATRV gave no reading; [carOn] is the gate state. */
+    /** [volts] is null if ATRV gave no reading; [carOn] is the gate state (on and moving). */
     fun adapterVoltage(volts: Double?, carOn: Boolean)
 
     fun reading(sensor: Sensor, state: String)
@@ -39,19 +39,21 @@ private val FORBIDDEN_HEADERS = setOf("740")
 private val INIT = listOf("ATZ", "ATE0", "ATL0", "ATS0", "ATH1", "ATSP6")
 
 /**
- * The voltage gate and the PID poll.
+ * The gate and the PID poll.
  *
- * The car honks and refuses to lock if anything talks on the CAN bus while
- * it is being locked, and the 12 V supply at the adapter (`ATRV`, which
- * does not touch the bus) drops below [PollConfig.onThresholdVolts] as soon
- * as the car is off. So every CAN request (and its `ATSH`) directly follows
- * an `ATRV` reading at or above the threshold; after a reading below it (or
- * no reading) the poll stops and only `ATRV` is sent.
+ * Any CAN request to a locked car sets off its alarm (also while charging,
+ * also BMS-only), and the 12 V at the adapter cannot tell locked from
+ * driving: the parked car wakes itself to ~13.5 V. So a request is only
+ * sent while the car [moving] (a moving car cannot be locked) AND the
+ * adapter reads at least [PollConfig.onThresholdVolts] (`ATRV`, which does
+ * not touch the bus). Every CAN request (and its `ATSH`) directly follows
+ * such a check; when it fails the poll stops and only `ATRV` is sent.
  */
 class Poller(
     private val elm: ElmCommander,
     private val config: PollConfig,
     private val sink: TelemetrySink,
+    private val moving: () -> Boolean,
     private val pids: List<Pid> = PIDS,
     private val clockMs: () -> Long = { System.nanoTime() / 1_000_000 },
 ) {
@@ -84,14 +86,14 @@ class Poller(
         }
     }
 
-    /** Reads `ATRV`; true if the car is on. No reading counts as off. */
+    /** Reads `ATRV`; true if the car is on and moving. No reading counts as off. */
     suspend fun checkGate(): Boolean {
         val volts = try {
             parseVoltage(elm.command("ATRV"))
         } catch (e: ElmTimeoutException) {
             null
         }
-        val on = volts != null && volts >= config.onThresholdVolts
+        val on = volts != null && volts >= config.onThresholdVolts && moving()
         sink.adapterVoltage(volts, on)
         return on
     }
@@ -104,7 +106,7 @@ class Poller(
         val values = HashMap<String, Double>()
         for (pid in pids) {
             if (!checkGate()) {
-                Log.i(TAG, "car off, PID poll stopped before ${pid.sensor.id}")
+                Log.i(TAG, "car off or stopped, PID poll stopped before ${pid.sensor.id}")
                 return false
             }
             try {

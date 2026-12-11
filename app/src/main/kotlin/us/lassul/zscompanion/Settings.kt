@@ -14,6 +14,7 @@ data class Settings(
     val mqttPassword: String = "",
     val topicPrefix: String = "zs-companion",
     val onThresholdVolts: Double = 13.0,
+    val minSpeedKmh: Double = 7.0,
     val voltagePollSeconds: Int = 2,
     val pidPollSeconds: Int = 10,
 ) {
@@ -31,6 +32,7 @@ data class Settings(
             .putString("mqttPassword", mqttPassword)
             .putString("topicPrefix", topicPrefix)
             .putFloat("onThresholdVolts", onThresholdVolts.toFloat())
+            .putFloat("minSpeedKmh", minSpeedKmh.toFloat())
             .putInt("voltagePollSeconds", voltagePollSeconds)
             .putInt("pidPollSeconds", pidPollSeconds)
             .apply()
@@ -52,6 +54,7 @@ data class Settings(
                 topicPrefix = p.getString("topicPrefix", d.topicPrefix)!!,
                 // Float keeps e.g. 13.0 exact enough; round away float noise.
                 onThresholdVolts = Math.round(p.getFloat("onThresholdVolts", d.onThresholdVolts.toFloat()) * 100) / 100.0,
+                minSpeedKmh = Math.round(p.getFloat("minSpeedKmh", d.minSpeedKmh.toFloat()) * 100) / 100.0,
                 voltagePollSeconds = p.getInt("voltagePollSeconds", d.voltagePollSeconds),
                 pidPollSeconds = p.getInt("pidPollSeconds", d.pidPollSeconds),
             )

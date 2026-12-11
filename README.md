@@ -17,17 +17,24 @@ The APK is `app/build/outputs/apk/debug/app-debug.apk`.
 
 ## Use
 
-Start the app once from the launcher: it asks for the Bluetooth (and
-notification) permissions and starts the foreground service, which also
-starts at boot. In Settings, tap the adapter field to scan and pick the OBD
-adapter (e.g. `IOS-Vlink`), and enter the MQTT broker.
+Start the app once from the launcher: it asks for the Bluetooth, location
+(and notification) permissions and starts the foreground service, which also
+starts at boot. Set its location permission to "Allow all the time" (the
+service runs in the background), e.g. `adb shell pm grant us.lassul.zscompanion
+android.permission.ACCESS_BACKGROUND_LOCATION`. In Settings, tap the adapter
+field to scan and pick the OBD adapter (e.g. `IOS-Vlink`), and enter the MQTT
+broker.
 
 The service reads the 12 V supply at the adapter (`ATRV`) every
-*voltage poll interval* (default 2 s). Only at or above the threshold
-(default 13.0 V: car on or charging) does it poll the car, every *PID poll
-interval* (default 10 s), with a fresh `ATRV` right before each request. The
-car honks and refuses to lock if anything talks on the CAN bus while it is
-being locked, so below the threshold nothing but `ATRV` is sent. The polled
+*voltage poll interval* (default 2 s). It polls the car, every *PID poll
+interval* (default 10 s), only while the 12 V is at or above the threshold
+(default 13.0 V) AND the device's GPS speed is at least the minimum speed
+(default 7 km/h), with a fresh check right before each request. Any request
+to a locked car sets off its alarm (also while charging, also battery-only
+requests), and the 12 V cannot tell locked from driving, so only a moving
+car is asked; otherwise nothing but `ATRV` is sent. No GPS, no permission or
+no fix means no requests. So there are no battery values while parked or
+charging; the last values from the drive stay published. The polled
 values are in `app/src/main/kotlin/us/lassul/zscompanion/obd/Pids.kt`.
 
 ## MQTT
