@@ -34,7 +34,14 @@ to a locked car sets off its alarm (also while charging, also battery-only
 requests), and the 12 V cannot tell locked from driving, so only a moving
 car is asked; otherwise nothing but `ATRV` is sent. No GPS, no permission or
 no fix means no requests. So there are no battery values while parked or
-charging; the last values from the drive stay published. The polled
+charging; the last values from the drive stay published.
+
+Optionally, when a drive ends (the car moved, then stands still with the
+12 V below *car off* (default 12.5 V) or the adapter gone) within *home
+radius* (default 150 m) of *home location*, the service opens *app to open
+after a drive* (a package name, e.g. the ride log). Starting it from the
+background needs "display over other apps":
+`adb shell appops set us.lassul.zscompanion SYSTEM_ALERT_WINDOW allow`. The polled
 values are in `app/src/main/kotlin/us/lassul/zscompanion/obd/Pids.kt`.
 
 ## MQTT

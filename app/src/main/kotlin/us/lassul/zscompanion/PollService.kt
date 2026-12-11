@@ -29,6 +29,8 @@ import us.lassul.zscompanion.mqtt.MqttPublisher
 import us.lassul.zscompanion.obd.ADAPTER_VOLTAGE
 import us.lassul.zscompanion.obd.Sensor
 import us.lassul.zscompanion.obd.format
+import android.location.Location
+import us.lassul.zscompanion.poll.DriveEnd
 import us.lassul.zscompanion.poll.Movement
 import us.lassul.zscompanion.poll.Poller
 import us.lassul.zscompanion.poll.TelemetrySink
@@ -93,9 +95,16 @@ class PollService : Service() {
         Log.i(TAG, "settings: adapter ${settings.adapterAddress}, ${settings.pollConfig()}")
         val mqtt = MqttPublisher(settings.mqttConfig())
         mqtt.start(this)
+        val movement = Movement(this@PollService, settings.minSpeedKmh).apply { start() }
+        coroutineContext.job.invokeOnCompletion { movement.stop() }
+        val driveEnd = DriveEnd(settings.offBelowVolts)
+        fun checkDriveEnd(volts: Double?) {
+            if (driveEnd.update(volts, movement())) openAfterDrive(settings, movement.lastFix())
+        }
         val sink = object : TelemetrySink {
             override fun adapterVoltage(volts: Double?, carOn: Boolean) {
                 Telemetry.carOn = carOn
+                checkDriveEnd(volts)
                 if (volts != null) reading(ADAPTER_VOLTAGE, ADAPTER_VOLTAGE.format(volts))
             }
 
@@ -104,8 +113,6 @@ class PollService : Service() {
                 mqtt.publish(sensor, state)
             }
         }
-        val movement = Movement(this@PollService, settings.minSpeedKmh).apply { start() }
-        coroutineContext.job.invokeOnCompletion { movement.stop() }
         if (settings.adapterAddress.isEmpty()) {
             Telemetry.connection = "no adapter selected"
             awaitCancellation()
@@ -127,10 +134,40 @@ class PollService : Service() {
                 transport?.close()
             }
             Telemetry.carOn = null
+            checkDriveEnd(null)
             Telemetry.connection = "disconnected, retry in ${backoff / 1000} s"
             delay(backoff)
             backoff = (backoff * 2).coerceAtMost(MAX_BACKOFF_MS)
         }
+    }
+
+    /**
+     * Opens [Settings.openAppAfterDrive] (the ride log) if the drive ended
+     * within [Settings.homeRadiusM] of home. Starting an activity from the
+     * background needs "display over other apps" for this app.
+     */
+    private fun openAfterDrive(settings: Settings, fix: Location?) {
+        val pkg = settings.openAppAfterDrive
+        val lat = settings.homeLat
+        val lon = settings.homeLon
+        if (pkg.isEmpty() || lat == null || lon == null) return
+        if (fix == null) {
+            Log.i(TAG, "drive ended, no GPS fix: not opening $pkg")
+            return
+        }
+        val d = FloatArray(1)
+        Location.distanceBetween(fix.latitude, fix.longitude, lat, lon, d)
+        if (d[0] > settings.homeRadiusM) {
+            Log.i(TAG, "drive ended ${d[0].toInt()} m from home: not opening $pkg")
+            return
+        }
+        val intent = packageManager.getLaunchIntentForPackage(pkg)
+        if (intent == null) {
+            Log.w(TAG, "drive ended at home, but $pkg is not installed")
+            return
+        }
+        Log.i(TAG, "drive ended at home: opening $pkg")
+        startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
     companion object {

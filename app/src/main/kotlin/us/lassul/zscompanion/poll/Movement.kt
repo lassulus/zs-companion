@@ -34,6 +34,9 @@ class Movement(context: Context, private val minSpeedKmh: Double) : () -> Boolea
 
     fun stop() = lm.removeUpdates(listener)
 
+    /** The latest GPS fix, if any. */
+    fun lastFix(): Location? = last
+
     override fun invoke(): Boolean {
         val l = last ?: return false
         val ageMs = (SystemClock.elapsedRealtimeNanos() - l.elapsedRealtimeNanos) / 1_000_000

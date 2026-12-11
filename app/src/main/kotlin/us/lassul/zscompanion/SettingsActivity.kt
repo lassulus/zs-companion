@@ -55,6 +55,10 @@ class SettingsActivity : Activity() {
     private lateinit var prefix: EditText
     private lateinit var threshold: EditText
     private lateinit var minSpeed: EditText
+    private lateinit var openApp: EditText
+    private lateinit var home: EditText
+    private lateinit var homeRadius: EditText
+    private lateinit var offBelow: EditText
     private lateinit var voltageInterval: EditText
     private lateinit var pidInterval: EditText
 
@@ -95,6 +99,14 @@ class SettingsActivity : Activity() {
         prefix = field("MQTT topic prefix", settings.topicPrefix, plain)
         threshold = field("Car on at 12V >= (V)", settings.onThresholdVolts.toString(), decimal)
         minSpeed = field("Query the car only above GPS speed (km/h)", settings.minSpeedKmh.toString(), decimal)
+        offBelow = field("Car off at 12V < (V)", settings.offBelowVolts.toString(), decimal)
+        openApp = field("App to open after a drive ends at home (package, empty: off)", settings.openAppAfterDrive, plain)
+        home = field(
+            "Home location (lat,lon)",
+            if (settings.homeLat == null || settings.homeLon == null) "" else "${settings.homeLat},${settings.homeLon}",
+            plain,
+        )
+        homeRadius = field("Home radius (m)", settings.homeRadiusM.toString(), number)
         voltageInterval = field("Voltage poll interval (s)", settings.voltagePollSeconds.toString(), number)
         pidInterval = field("PID poll interval (s)", settings.pidPollSeconds.toString(), number)
         form.addView(Button(this).apply {
@@ -140,6 +152,14 @@ class SettingsActivity : Activity() {
     }
 
     private fun save() {
+        val homeText = home.text.toString().trim()
+        val homeLatLon = if (homeText.isEmpty()) {
+            null
+        } else {
+            homeText.split(",").map { it.trim().toDoubleOrNull() }
+                .takeIf { it.size == 2 && it.all { v -> v != null } }
+                ?.let { it[0]!! to it[1]!! } ?: return toast("Home: lat,lon")
+        }
         val new = settings.copy(
             mqttHost = host.text.toString().trim(),
             mqttPort = port.text.toString().toIntOrNull()?.takeIf { it in 1..65535 } ?: return toast("Bad port"),
@@ -149,6 +169,11 @@ class SettingsActivity : Activity() {
                 ?: return toast("Prefix: only letters, digits, _ and -"),
             onThresholdVolts = threshold.text.toString().toDoubleOrNull() ?: return toast("Bad threshold"),
             minSpeedKmh = minSpeed.text.toString().toDoubleOrNull()?.takeIf { it > 0 } ?: return toast("Bad speed"),
+            offBelowVolts = offBelow.text.toString().toDoubleOrNull() ?: return toast("Bad off voltage"),
+            openAppAfterDrive = openApp.text.toString().trim(),
+            homeLat = homeLatLon?.first,
+            homeLon = homeLatLon?.second,
+            homeRadiusM = homeRadius.text.toString().toIntOrNull()?.takeIf { it > 0 } ?: return toast("Bad radius"),
             voltagePollSeconds = voltageInterval.text.toString().toIntOrNull()?.takeIf { it >= 1 }
                 ?: return toast("Bad voltage interval"),
             pidPollSeconds = pidInterval.text.toString().toIntOrNull()?.takeIf { it >= 1 }

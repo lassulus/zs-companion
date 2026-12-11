@@ -15,6 +15,12 @@ data class Settings(
     val topicPrefix: String = "zs-companion",
     val onThresholdVolts: Double = 13.0,
     val minSpeedKmh: Double = 7.0,
+    /** Package to open when a drive ends near [homeLat]/[homeLon]; empty: off. */
+    val openAppAfterDrive: String = "",
+    val homeLat: Double? = null,
+    val homeLon: Double? = null,
+    val homeRadiusM: Int = 150,
+    val offBelowVolts: Double = 12.5,
     val voltagePollSeconds: Int = 2,
     val pidPollSeconds: Int = 10,
 ) {
@@ -33,6 +39,11 @@ data class Settings(
             .putString("topicPrefix", topicPrefix)
             .putFloat("onThresholdVolts", onThresholdVolts.toFloat())
             .putFloat("minSpeedKmh", minSpeedKmh.toFloat())
+            .putString("openAppAfterDrive", openAppAfterDrive)
+            .putString("homeLat", homeLat?.toString() ?: "")
+            .putString("homeLon", homeLon?.toString() ?: "")
+            .putInt("homeRadiusM", homeRadiusM)
+            .putFloat("offBelowVolts", offBelowVolts.toFloat())
             .putInt("voltagePollSeconds", voltagePollSeconds)
             .putInt("pidPollSeconds", pidPollSeconds)
             .apply()
@@ -55,6 +66,11 @@ data class Settings(
                 // Float keeps e.g. 13.0 exact enough; round away float noise.
                 onThresholdVolts = Math.round(p.getFloat("onThresholdVolts", d.onThresholdVolts.toFloat()) * 100) / 100.0,
                 minSpeedKmh = Math.round(p.getFloat("minSpeedKmh", d.minSpeedKmh.toFloat()) * 100) / 100.0,
+                openAppAfterDrive = p.getString("openAppAfterDrive", d.openAppAfterDrive)!!,
+                homeLat = p.getString("homeLat", "")!!.toDoubleOrNull(),
+                homeLon = p.getString("homeLon", "")!!.toDoubleOrNull(),
+                homeRadiusM = p.getInt("homeRadiusM", d.homeRadiusM),
+                offBelowVolts = Math.round(p.getFloat("offBelowVolts", d.offBelowVolts.toFloat()) * 100) / 100.0,
                 voltagePollSeconds = p.getInt("voltagePollSeconds", d.voltagePollSeconds),
                 pidPollSeconds = p.getInt("pidPollSeconds", d.pidPollSeconds),
             )
