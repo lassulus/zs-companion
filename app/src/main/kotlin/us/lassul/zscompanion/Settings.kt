@@ -21,6 +21,8 @@ data class Settings(
     val homeLon: Double? = null,
     val homeRadiusM: Int = 150,
     val offBelowVolts: Double = 12.5,
+    /** Client WiFi off at boot until AA connects, at most this long standing still; 0: off. */
+    val wifiOffForAaMinutes: Int = 0,
     val voltagePollSeconds: Int = 2,
     val pidPollSeconds: Int = 10,
 ) {
@@ -44,6 +46,7 @@ data class Settings(
             .putString("homeLon", homeLon?.toString() ?: "")
             .putInt("homeRadiusM", homeRadiusM)
             .putFloat("offBelowVolts", offBelowVolts.toFloat())
+            .putInt("wifiOffForAaMinutes", wifiOffForAaMinutes)
             .putInt("voltagePollSeconds", voltagePollSeconds)
             .putInt("pidPollSeconds", pidPollSeconds)
             .apply()
@@ -71,6 +74,7 @@ data class Settings(
                 homeLon = p.getString("homeLon", "")!!.toDoubleOrNull(),
                 homeRadiusM = p.getInt("homeRadiusM", d.homeRadiusM),
                 offBelowVolts = Math.round(p.getFloat("offBelowVolts", d.offBelowVolts.toFloat()) * 100) / 100.0,
+                wifiOffForAaMinutes = p.getInt("wifiOffForAaMinutes", d.wifiOffForAaMinutes),
                 voltagePollSeconds = p.getInt("voltagePollSeconds", d.voltagePollSeconds),
                 pidPollSeconds = p.getInt("pidPollSeconds", d.pidPollSeconds),
             )

@@ -41,7 +41,17 @@ Optionally, when a drive ends (the car moved, then stands still with the
 radius* (default 150 m) of *home location*, the service opens *app to open
 after a drive* (a package name, e.g. the ride log). Starting it from the
 background needs "display over other apps":
-`adb shell appops set us.lassul.zscompanion SYSTEM_ALERT_WINDOW allow`. The polled
+`adb shell appops set us.lassul.zscompanion SYSTEM_ALERT_WINDOW allow`.
+
+Wireless Android Auto on head units whose AA receiver advertises the client
+WiFi address (it dies when the car leaves that WiFi): with *client WiFi off
+at boot* set to N minutes, the service switches the client WiFi off right
+after boot (= car start) and back on once AA is connected, the 12 V is
+below *car off*, or the car stood still for N minutes. AA then connects via
+the hotspot and survives. Apps cannot switch WiFi, so this runs `svc wifi`
+through the device's own adbd on `localhost:5555`: ADB over TCP must be on,
+and the app's ADB key must be accepted once ("Always allow" prompt on
+screen at the first try). The polled
 values are in `app/src/main/kotlin/us/lassul/zscompanion/obd/Pids.kt`.
 
 ## MQTT

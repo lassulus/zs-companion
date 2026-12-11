@@ -59,6 +59,7 @@ class SettingsActivity : Activity() {
     private lateinit var home: EditText
     private lateinit var homeRadius: EditText
     private lateinit var offBelow: EditText
+    private lateinit var wifiOffForAa: EditText
     private lateinit var voltageInterval: EditText
     private lateinit var pidInterval: EditText
 
@@ -107,6 +108,11 @@ class SettingsActivity : Activity() {
             plain,
         )
         homeRadius = field("Home radius (m)", settings.homeRadiusM.toString(), number)
+        wifiOffForAa = field(
+            "Client WiFi off at boot until Android Auto connects, at most (min standing; 0: off)",
+            settings.wifiOffForAaMinutes.toString(),
+            number,
+        )
         voltageInterval = field("Voltage poll interval (s)", settings.voltagePollSeconds.toString(), number)
         pidInterval = field("PID poll interval (s)", settings.pidPollSeconds.toString(), number)
         form.addView(Button(this).apply {
@@ -174,6 +180,8 @@ class SettingsActivity : Activity() {
             homeLat = homeLatLon?.first,
             homeLon = homeLatLon?.second,
             homeRadiusM = homeRadius.text.toString().toIntOrNull()?.takeIf { it > 0 } ?: return toast("Bad radius"),
+            wifiOffForAaMinutes = wifiOffForAa.text.toString().toIntOrNull()?.takeIf { it >= 0 }
+                ?: return toast("Bad WiFi minutes"),
             voltagePollSeconds = voltageInterval.text.toString().toIntOrNull()?.takeIf { it >= 1 }
                 ?: return toast("Bad voltage interval"),
             pidPollSeconds = pidInterval.text.toString().toIntOrNull()?.takeIf { it >= 1 }

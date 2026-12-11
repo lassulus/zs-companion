@@ -98,6 +98,16 @@ class PollService : Service() {
         val movement = Movement(this@PollService, settings.minSpeedKmh).apply { start() }
         coroutineContext.job.invokeOnCompletion { movement.stop() }
         val driveEnd = DriveEnd(settings.offBelowVolts)
+        val aaWifi = AaWifi(this@PollService, settings.wifiOffForAaMinutes * 60_000L, settings.offBelowVolts)
+        launch(Dispatchers.IO) {
+            aaWifi.startIfBoot()
+            while (true) {
+                delay(AA_WIFI_TICK_MS)
+                val v = Telemetry.values[ADAPTER_VOLTAGE.id]
+                val fresh = v != null && SystemClock.elapsedRealtime() - v.atMs < AA_WIFI_TICK_MS * 3
+                aaWifi.tick(if (fresh) v!!.state.toDoubleOrNull() else null, movement())
+            }
+        }
         fun checkDriveEnd(volts: Double?) {
             if (driveEnd.update(volts, movement())) openAfterDrive(settings, movement.lastFix())
         }
@@ -175,6 +185,7 @@ class PollService : Service() {
         private const val ACTION_RELOAD = "us.lassul.zscompanion.RELOAD"
         private const val MIN_BACKOFF_MS = 2_000L
         private const val MAX_BACKOFF_MS = 30_000L
+        private const val AA_WIFI_TICK_MS = 5_000L
 
         /** Starts the service; [reload] restarts its loop with fresh settings. */
         fun start(context: Context, reload: Boolean = false) {
