@@ -24,6 +24,15 @@
     <!-- Opening the ride log after a drive, from the background service. -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
 
+    <!-- The ride log package is a setting: without this, package visibility
+         (Android 11+) hides every launcher app and it looks uninstalled. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
+
     <application
         android:icon="@drawable/ic_launcher"
         android:label="@string/app_name"
