@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Probe build: installs next to the release, never starts on its own. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <application>
+        <service
+            android:name=".ProbeService"
+            android:exported="true"
+            android:foregroundServiceType="connectedDevice" />
+
+        <receiver
+            android:name=".BootReceiver"
+            tools:node="remove" />
+
+        <provider
+            android:name=".OdometerProvider"
+            android:authorities="${applicationId}.odometer"
+            tools:replace="android:authorities" />
+    </application>
+</manifest>
